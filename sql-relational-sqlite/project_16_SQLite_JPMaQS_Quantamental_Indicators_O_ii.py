@@ -47,23 +47,22 @@ query_1 = """
 with reciente as (
         select
         cid,
-        max(real_date)
+        max(real_date) as fecha_maxima
         from jpm
         group by cid        
         )
 select
 t1.xcat,
-sum(value) as total_valores
+sum(t1.value) as total_valores
 from jpm t1
-inner join reciente t2 on t1.cid = t2.cid
+inner join reciente t2 
+    on t1.cid = t2.cid 
+    and t1.real_date = t2.fecha_maxima
 group by t1.xcat
 order by total_valores desc
 """ 
 df_1 = sq(query_1)
 # df_1
-
-
-
 
 
 """
@@ -74,39 +73,47 @@ identificador (`Cid`).
 """
 
 query_2 = """
-with minimo as(
+with ordenados as (
         select
         cid,
-        min(real_date) fecha_minima,
-        value as valor_del_min
+        xcat,
+        real_date,
+        value,
+        row_number() over (partition by cid, xcat order by real_date asc) as rn_min,
+        row_number() over (partition by cid, xcat order by real_date desc) as rn_max
         from jpm
-        group by cid
         ),
-    maxima as(
-        select
-        cid,
-        max(real_date) fecha_maxima,
-        value as valor_del_max
-        from jpm
-        group by cid
+    minimo as (
+        select cid, xcat, value as valor_del_min
+        from ordenados
+        where rn_min = 1
         ),
-    ambos as(
+    maxima as (
+        select cid, xcat, value as valor_del_max
+        from ordenados
+        where rn_max = 1
+        ),
+    incrementos as (
         select
         t1.cid,
-        (t2.valor_del_max - t1.valor_del_min) as incremento
+        t1.xcat,
+        (t2.valor_del_max - t1.valor_del_min) as incremento,
+        row_number() over (partition by t1.cid order by (t2.valor_del_max - t1.valor_del_min) desc) as rn_top
         from minimo t1
-        inner join maxima t2 on t1.cid = t2.cid
+        inner join maxima t2 
+            on t1.cid = t2.cid 
+            and t1.xcat = t2.xcat
         )
-    
 select
-j1.xcat,
-max(j2.incremento) as mayor_incremento
-from jpm as j1
-inner join ambos as j2 on j1.cid = j2.cid
+cid,
+xcat,
+incremento as mayor_incremento
+from incrementos
+where rn_top = 1
+order by mayor_incremento desc
 """ 
 df_2 = sq(query_2)
 df_2
-
 
 
 """
@@ -120,7 +127,6 @@ el número de categorías únicas y la cláusula `WHERE` o `HAVING`
 para filtrar los resultados.
 """
 
-
 query_3 = """
 select
 cid,
@@ -133,7 +139,6 @@ order by distintos_xcat desc
 """ 
 df_3 = sq(query_3)
 df_3
-
 
 
 """
@@ -157,7 +162,6 @@ df_4 = sq(query_4)
 df_4
 
 
-
 """
 # 5.-
 Quieres obtener el `Cid` y el valor máximo (`Value`) para cada `Cid` en 
@@ -175,10 +179,3 @@ group by cid
 """ 
 df_5 = sq(query_5)
 df_5
-
-
-
-
-
-
-
