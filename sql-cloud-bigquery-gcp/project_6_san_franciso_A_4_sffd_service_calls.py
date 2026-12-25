@@ -5,7 +5,6 @@ Created on Tue Oct 22 16:06:16 2024
 @author: Juan Pablo Aguirre
 """
 
-
 # recordemos que los B mayúsculas son los que voy a tomar para 
 # ponerlos en mi archivo.
 
@@ -266,12 +265,11 @@ with incidentes_anuales as(
         count(*) as total_incidentes
         from bigquery-public-data.san_francisco.sffd_service_calls
         where call_type = 'Medical Incident'
-        and
-        extract(hour from received_timestamp)
-        between 20 and 23
-        or extract(hour from received_timestamp)
-        between 0 and 2
-        and call_date between '2003-01-01' and '2005-12-31'
+          and call_date between '2003-01-01' and '2005-12-31'
+          and (
+                extract(hour from received_timestamp) between 20 and 23
+                or extract(hour from received_timestamp) between 0 and 2
+              )
         group by extract(year from received_timestamp), 
                  extract(month from received_timestamp) 
         ),
@@ -317,11 +315,10 @@ with incidentes_hora_punta as(
         extract(hour from received_timestamp) as hora,
         count(*) as total_incidentes
         from bigquery-public-data.san_francisco.sffd_service_calls
-        where
-             extract(hour from received_timestamp)
-             between 7 and 9
-             or extract(hour from received_timestamp)
-             between 16 and 18
+        where (
+                extract(hour from received_timestamp) between 7 and 9
+                or extract(hour from received_timestamp) between 16 and 18
+              )
         group by call_type, hora
         ),
        max_incidentes_por_hora as(
@@ -344,5 +341,3 @@ limit 3;
 """
 df_query_01_9 = sq(query_01_9)
 df_query_01_9
-
-
